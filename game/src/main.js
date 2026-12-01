@@ -192,49 +192,98 @@ function update(dt) {
 }
 
 // ---- Deterministic screenshot scenes -------------------------------------
+// Poster compositions: every mandatory survival element is BIG, central
+// and labelled. Cover: cabin right third with lit windows, hero centre
+// foreground, TWO black bears on open ground, campfire + bench + log
+// pile + berry bush + resin pine all inside the hero clearing.
 function setupScene(name) {
   const p = state.player;
-  state.inv = { log: 7, resin: 5, berry: 9, flint: 3, smoked: 2 };
   p.hasAxe = true;
   const bear = world.bears[0];
+  const bear2 = world.bears[1];
+  const bear3 = world.bears[2];
+  bear3.x = 120; bear3.y = 120; // parked far off-camera
+  // Keep the hero clearing open: push stray nodes away from the stage.
+  const clearAround = (cx, cy, r) => {
+    for (const n of world.nodes) {
+      if (Math.hypot(n.x - cx, n.y - cy) < r) { n.x = 130 + (n.x % 240); n.y = 120 + (n.y % 200); }
+    }
+  };
   if (name === 'cover') {
     state.time = CYCLE_SECONDS * 0.3;
     p.health = 86; p.hunger = 63; p.warmth = 78;
-    state.structures.push({ kind: 'cabin', x: p.x - 120, y: p.y - 90, fuel: 0 });
-    state.structures.push({ kind: 'fence', x: p.x + 130, y: p.y + 60, fuel: 0 });
+    state.inv = { log: 7, resin: 5, berry: 9, flint: 3, smoked: 2 };
+    state.structures.push({ kind: 'cabin', x: p.x + 235, y: p.y - 95, fuel: 0 });
+    state.structures.push({ kind: 'campfire', x: p.x + 118, y: p.y + 58, fuel: 46 });
+    state.structures.push({ kind: 'bench', x: p.x - 218, y: p.y + 96, fuel: 0 });
+    state.structures.push({ kind: 'logpile', x: p.x - 96, y: p.y + 88, fuel: 0 });
+    state.structures.push({ kind: 'fence', x: p.x + 268, y: p.y + 96, fuel: 0 });
     const bush = world.nodes.find((n) => n.kind === 'bush');
-    bush.x = p.x + 46; bush.y = p.y + 26;
+    bush.x = p.x + 54; bush.y = p.y + 34; bush.berries = 4;
+    const resinPine = world.nodes.find((n) => n.kind === 'pine' && n.resin);
+    resinPine.x = p.x - 268; resinPine.y = p.y - 215;
     state.gatherTarget = bush; state.gatherT = 0.6;
-    // Bear stands in open ground, clear of trunks, fully readable.
-    bear.x = p.x + 300; bear.y = p.y - 120; bear.mode = 'stalk'; bear.hp = 5;
-    // Widen the clearing: push any node crowding hero, cabin or bear far away.
-    for (const n of world.nodes) {
-      if (n === bush) continue;
-      const nearHero = Math.hypot(n.x - p.x, n.y - p.y) < 230;
-      const nearCabin = Math.hypot(n.x - (p.x - 120), n.y - (p.y - 90)) < 170;
-      const nearBear = Math.hypot(n.x - bear.x, n.y - bear.y) < 130;
-      if (nearHero || nearCabin || nearBear) { n.x = 140 + (n.x % 260); n.y = 130 + (n.y % 220); }
-    }
+    // Bear 1 enters from the light shafts on the left; bear 2 crosses the
+    // open lower-right ground. Both fully readable, neither behind a trunk.
+    bear.x = p.x - 318; bear.y = p.y - 30; bear.mode = 'stalk'; bear.dir = 1; bear.hp = 5;
+    bear2.x = p.x + 322; bear2.y = p.y + 196; bear2.mode = 'stalk'; bear2.dir = -1; bear2.hp = 6;
+    clearAround(p.x, p.y, 235);
+    clearAround(p.x + 235, p.y - 95, 175);
+    clearAround(bear.x, bear.y, 175);
+    clearAround(bear2.x, bear2.y, 165);
+    clearAround(p.x - 218, p.y + 96, 115);
+    clearAround(p.x - 96, p.y + 88, 100);
+    clearAround(p.x + 118, p.y + 58, 95);
+    // Re-place the staged nodes clearAround may have shoved away.
+    bush.x = p.x + 54; bush.y = p.y + 34;
+    resinPine.x = p.x - 268; resinPine.y = p.y - 215;
     log('A black bear watches from the open clearing…');
   } else if (name === 'night') {
     state.time = CYCLE_SECONDS * 0.78;
     p.health = 72; p.hunger = 48; p.warmth = 35;
     p.hasTorch = true;
-    state.structures.push({ kind: 'campfire', x: p.x + 60, y: p.y + 30, fuel: 42 });
-    bear.x = p.x + 210; bear.y = p.y - 60; bear.mode = 'hunt'; bear.hp = 5;
+    state.inv = { log: 4, resin: 6, berry: 5, flint: 2, smoked: 3 };
+    state.structures.push({ kind: 'campfire', x: p.x + 84, y: p.y + 44, fuel: 42 });
+    state.structures.push({ kind: 'cabin', x: p.x - 268, y: p.y - 84, fuel: 0 });
+    state.structures.push({ kind: 'logpile', x: p.x - 108, y: p.y + 92, fuel: 0 });
+    bear.x = p.x + 252; bear.y = p.y - 66; bear.mode = 'hunt'; bear.dir = -1; bear.hp = 5;
+    bear2.x = p.x - 356; bear2.y = p.y + 150; bear2.mode = 'stalk'; bear2.dir = 1; bear2.hp = 6;
+    clearAround(p.x, p.y, 200);
+    clearAround(bear.x, bear.y, 165);
+    clearAround(bear2.x, bear2.y, 150);
+    clearAround(p.x - 268, p.y - 84, 160);
     log('Night. The bear hunts — stay in the firelight.');
   } else if (name === 'craft') {
     state.time = CYCLE_SECONDS * 0.42;
     p.health = 90; p.hunger = 70; p.warmth = 82;
+    state.inv = { log: 9, resin: 7, berry: 6, flint: 4, smoked: 1 };
     state.craftOpen = true;
-    state.structures.push({ kind: 'cabin', x: p.x - 40, y: p.y - 110, fuel: 0 });
-    state.structures.push({ kind: 'smokehouse', x: p.x + 150, y: p.y + 50, fuel: 0 });
-    bear.x = p.x - 330; bear.y = p.y + 140; bear.mode = 'lurk';
+    state.structures.push({ kind: 'cabin', x: p.x - 360, y: p.y - 60, fuel: 0 });
+    state.structures.push({ kind: 'bench', x: p.x + 370, y: p.y + 160, fuel: 0 });
+    state.structures.push({ kind: 'smokehouse', x: p.x + 370, y: p.y - 130, fuel: 0 });
+    state.structures.push({ kind: 'logpile', x: p.x - 390, y: p.y + 160, fuel: 0 });
+    bear.x = p.x - 405; bear.y = p.y + 70; bear.mode = 'lurk'; bear.dir = 1; bear.hp = 6;
+    bear2.x = p.x + 356; bear2.y = p.y + 16; bear2.mode = 'lurk'; bear2.dir = -1; bear2.hp = 6;
+    clearAround(p.x, p.y, 175);
+    clearAround(bear.x, bear.y, 150);
+    clearAround(bear2.x, bear2.y, 150);
+    clearAround(p.x - 360, p.y - 60, 155);
+    clearAround(p.x + 370, p.y - 130, 120);
+    clearAround(p.x + 370, p.y + 160, 120);
+    clearAround(p.x - 390, p.y + 160, 110);
   } else if (name === 'threat') {
     state.time = CYCLE_SECONDS * 0.85;
     p.health = 34; p.hunger = 30; p.warmth = 12; p.cold = true; p.hurtT = 0.8;
-    bear.x = p.x + 58; bear.y = p.y + 6; bear.mode = 'hunt'; bear.dir = -1; bear.hp = 4;
-    state.structures.push({ kind: 'campfire', x: p.x - 190, y: p.y + 90, fuel: 8 });
+    state.inv = { log: 2, resin: 3, berry: 4, flint: 1, smoked: 0 };
+    bear.x = p.x + 128; bear.y = p.y + 10; bear.mode = 'hunt'; bear.dir = -1; bear.hp = 4;
+    bear2.x = p.x - 330; bear2.y = p.y - 95; bear2.mode = 'stalk'; bear2.dir = 1; bear2.hp = 6;
+    state.structures.push({ kind: 'campfire', x: p.x - 216, y: p.y + 96, fuel: 8 });
+    state.structures.push({ kind: 'fence', x: p.x - 96, y: p.y + 128, fuel: 0 });
+    clearAround(p.x, p.y, 175);
+    clearAround(bear.x, bear.y, 160);
+    clearAround(bear2.x, bear2.y, 150);
+    clearAround(p.x - 216, p.y + 96, 155);
+    clearAround(p.x - 96, p.y + 128, 120);
     log('MAULED! The fire is dying — run to the light!');
   }
   state.phase = phaseAt(state.time);
