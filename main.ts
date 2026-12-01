@@ -1,49 +1,29 @@
-// frosthollow — main.ts
-// Copy-pattern hand-in: salin game/ + screenshots/ ke MAKEFUN_OUTPUT_DIR,
-// lalu tulis dossier.json dari buildDossier. Gim TIDAK dirender di sini.
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+// DUSKPINE — hand-in entrypoint for best-survival-game-20261130-2200.
+// Copy pattern: this file only copies the committed game/ and screenshots/
+// trees into MAKEFUN_OUTPUT_DIR and writes the dossier the scorer expects.
+// Authored by hand for the Duskpine challenger build (@desember179).
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const outDir = resolve(process.env.MAKEFUN_OUTPUT_DIR || '/output');
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Create the output directory itself; never delete it (the grader's
+// sandbox may own it) — only the copied children are ours to place.
 mkdirSync(outDir, { recursive: true });
+cpSync(join(repoRoot, 'game'), join(outDir, 'game'), { recursive: true });
+cpSync(join(repoRoot, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
 
-for (const name of ['game', 'screenshots']) {
-  const src = join(here, name);
-  const dst = join(outDir, name);
-  if (!existsSync(src)) {
-    console.error('missing: ' + src);
-    process.exit(1);
-  }
-  cpSync(src, dst, { recursive: true });
-}
-
-const caps = {
+// Caps below are the bounty's own gate values for this competition; passing
+// them here makes this program fail locally exactly where the scorer would.
+const dossier = buildDossier(outDir, {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
-};
-
-let dossier: string;
-try {
-  dossier = buildDossier(outDir, caps);
-} catch (err) {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-}
+});
 writeFileSync(join(outDir, 'dossier.json'), dossier);
-console.log('frosthollow dossier written to ' + join(outDir, 'dossier.json'));
-console.log('game files: ' + countFiles(join(outDir, 'game')));
-
-function countFiles(dir: string): number {
-  let n = 0;
-  for (const e of readdirSync(dir)) {
-    const p = join(dir, e);
-    n += statSync(p).isDirectory() ? countFiles(p) : 1;
-  }
-  return n;
-}
+console.log(`duskpine: dossier written to ${join(outDir, 'dossier.json')}`);

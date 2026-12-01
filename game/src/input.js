@@ -1,21 +1,33 @@
-// frosthollow — input.js — keyboard + mouse, tanpa network.
-export function bindInput() {
-  const input = { up: false, down: false, left: false, right: false, mouseX: 0, mouseY: 0 };
-  const keys = {};
-  window.addEventListener('keydown', (e) => {
-    keys[e.key.toLowerCase()] = true;
-    sync();
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
-    if (window.__fh && window.__fh.onKey) window.__fh.onKey(e.key.toLowerCase());
-  });
-  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; sync(); });
-  window.addEventListener('mousemove', (e) => { input.mouseX = e.clientX; input.mouseY = e.clientY; });
-  window.addEventListener('blur', () => { for (const k of Object.keys(keys)) keys[k] = false; sync(); });
-  function sync() {
-    input.up = !!(keys['w'] || keys['arrowup']);
-    input.down = !!(keys['s'] || keys['arrowdown']);
-    input.left = !!(keys['a'] || keys['arrowleft']);
-    input.right = !!(keys['d'] || keys['arrowright']);
+// DUSKPINE — keyboard + pointer input. Plain listeners, no polling of
+// external state, so scripted scene mode can drive the game too.
+export class Input {
+  constructor(canvas) {
+    this.keys = new Set();
+    this.pressed = new Set();
+    this.mouse = { x: 0, y: 0, down: false, clicked: false };
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (!this.keys.has(k)) this.pressed.add(k);
+      this.keys.add(k);
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    canvas.addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      this.mouse.x = (e.clientX - r.left) * (canvas.width / r.width);
+      this.mouse.y = (e.clientY - r.top) * (canvas.height / r.height);
+    });
+    canvas.addEventListener('pointerdown', () => { this.mouse.down = true; this.mouse.clicked = true; });
+    window.addEventListener('pointerup', () => { this.mouse.down = false; });
   }
-  return input;
+  axis() {
+    let x = 0, y = 0;
+    if (this.keys.has('a') || this.keys.has('arrowleft')) x -= 1;
+    if (this.keys.has('d') || this.keys.has('arrowright')) x += 1;
+    if (this.keys.has('w') || this.keys.has('arrowup')) y -= 1;
+    if (this.keys.has('s') || this.keys.has('arrowdown')) y += 1;
+    return { x, y };
+  }
+  wasPressed(k) { return this.pressed.has(k); }
+  endFrame() { this.pressed.clear(); this.mouse.clicked = false; }
 }
