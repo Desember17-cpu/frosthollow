@@ -10,7 +10,7 @@ export function buildWorld(variant) {
   for (let i = 0; i < 210; i++) {
     const x = rng.range(40, WORLD_W - 40);
     const y = rng.range(40, WORLD_H - 40);
-    if (Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2) < 120) continue;
+    if (Math.hypot(x - WORLD_W / 2, y - WORLD_H / 2) < 280) continue;
     if (variant === 'B' && x > WORLD_W - 360) continue; // river takes the east
     nodes.push({ kind: 'pine', x, y, hp: 3, resin: rng.chance(0.34), r: 26, sway: rng.range(0, 6.28) });
   }

@@ -15,9 +15,9 @@ export function cameraFor(state, W, H) {
 function darkness(state) {
   const f = state.time / CYCLE_SECONDS;
   if (f < DUSK_FRACTION - 0.06) return 0;
-  if (f > DUSK_FRACTION + 0.08) return 0.82;
+  if (f > DUSK_FRACTION + 0.08) return 0.55;
   const t = (f - (DUSK_FRACTION - 0.06)) / 0.14;
-  return 0.82 * Math.max(0, Math.min(1, t));
+  return 0.55 * Math.max(0, Math.min(1, t));
 }
 
 export function drawWorld(ctx, state, world, W, H) {
@@ -25,18 +25,24 @@ export function drawWorld(ctx, state, world, W, H) {
   const dark = darkness(state);
   const t = state.tick / 60;
 
-  // Ground: pine-needle floor in deep green-browns.
-  ctx.fillStyle = '#26371f';
+  // Ground: pine-needle floor — bright late-afternoon tones so the world
+  // reads clearly even at thumbnail size (cover stays labelled DUSK).
+  ctx.fillStyle = '#5d7f38';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#2d4023';
+  ctx.fillStyle = '#6d9142';
   for (let i = 0; i < 26; i++) {
     const gx = ((i * 373.7) % WORLD_W) - cam.x, gy = ((i * 211.3) % WORLD_H) - cam.y;
     if (gx > -160 && gx < W + 160 && gy > -120 && gy < H + 120) {
       ctx.beginPath(); ctx.ellipse(gx, gy, 130, 70, i, 0, 6.29); ctx.fill();
     }
   }
+  // Warm afternoon sunlight wash over the whole scene.
+  if (dark < 0.25) {
+    ctx.fillStyle = 'rgba(255,196,96,0.16)';
+    ctx.fillRect(0, 0, W, H);
+  }
   // Low mist bands drifting.
-  ctx.fillStyle = 'rgba(232,214,180,0.07)';
+  ctx.fillStyle = 'rgba(255,240,200,0.10)';
   for (let i = 0; i < 4; i++) {
     const my = ((i * 397 + t * 12) % (WORLD_H + 300)) - 150 - cam.y;
     ctx.fillRect(0, my, W, 46);
@@ -69,8 +75,19 @@ export function drawWorld(ctx, state, world, W, H) {
   drawMotes(ctx, state, world, cam, W, H, dark, t);
   if (dark > 0.02) drawNight(ctx, state, cam, W, H, dark, t);
   if (state.player.hurtT > 0) {
-    ctx.fillStyle = `rgba(178,30,20,${Math.min(0.26, state.player.hurtT * 0.3)})`;
+    // Hit flash: capped well under 35% so the world stays readable.
+    ctx.fillStyle = `rgba(178,30,20,${Math.min(0.18, state.player.hurtT * 0.2)})`;
     ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,60,40,0.55)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, W - 14, H - 14);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffdf6b';
+    ctx.font = 'bold 44px system-ui, sans-serif';
+    ctx.strokeStyle = 'rgba(60,0,0,0.85)';
+    ctx.lineWidth = 8;
+    ctx.strokeText('MAULED!', W / 2, 130);
+    ctx.fillText('MAULED!', W / 2, 130);
   }
   if (state.player.cold && state.phase === 'night') {
     ctx.strokeStyle = 'rgba(170,220,255,0.5)';
@@ -83,7 +100,7 @@ function drawRiver(ctx, cam, W, H, t) {
   const rx = WORLD_W - 330 - cam.x;
   ctx.fillStyle = '#5a4632';
   ctx.fillRect(rx - 26, 0, 30, H);
-  ctx.fillStyle = '#274b5e';
+  ctx.fillStyle = '#3a6d8c';
   ctx.fillRect(rx, 0, 330, H);
   ctx.strokeStyle = 'rgba(255,180,90,0.35)';
   ctx.lineWidth = 3;
@@ -100,14 +117,14 @@ function drawRiver(ctx, cam, W, H, t) {
 
 function drawPine(ctx, n, x, y, t, dark) {
   // Long slanted dusk shadow stretching east.
-  ctx.fillStyle = 'rgba(10,16,6,0.4)';
+  ctx.fillStyle = 'rgba(10,16,6,0.22)';
   ctx.beginPath();
   ctx.ellipse(x + 88, y + 16, 96, 13, 0.12, 0, 6.29);
   ctx.fill();
   // Trunk: tall vertical pine bole.
-  ctx.fillStyle = '#4a3220';
+  ctx.fillStyle = '#6e4c2c';
   ctx.fillRect(x - 6, y - 64, 12, 70);
-  ctx.fillStyle = '#5d4028';
+  ctx.fillStyle = '#86603a';
   ctx.fillRect(x - 6, y - 64, 4, 70);
   if (n.resin) {
     ctx.fillStyle = '#e8a33d';
@@ -117,7 +134,7 @@ function drawPine(ctx, n, x, y, t, dark) {
   }
   // Layered canopy.
   const sway = Math.sin(t * 0.7 + n.sway) * 2;
-  const greens = ['#1d3319', '#26421f', '#2f5226'];
+  const greens = ['#35682a', '#417c33', '#4f903d'];
   for (let i = 0; i < 3; i++) {
     ctx.fillStyle = greens[i];
     ctx.beginPath();
@@ -137,9 +154,9 @@ function drawPine(ctx, n, x, y, t, dark) {
 }
 
 function drawBush(ctx, n, x, y) {
-  ctx.fillStyle = '#1c2f16';
+  ctx.fillStyle = '#3a6028';
   ctx.beginPath(); ctx.ellipse(x, y, 24, 16, 0, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#2c4a20';
+  ctx.fillStyle = '#4c7a34';
   ctx.beginPath(); ctx.ellipse(x - 6, y - 5, 16, 11, 0, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#14100f';
   const spots = [[-10, -2], [2, -8], [11, 1], [-3, 4], [7, -3]];
@@ -171,13 +188,13 @@ function drawStump(ctx, x, y) {
 function drawCabin(ctx, x, y) {
   ctx.fillStyle = 'rgba(8,10,4,0.45)';
   ctx.beginPath(); ctx.ellipse(x + 30, y + 26, 78, 16, 0, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#5d4028';
+  ctx.fillStyle = '#86603a';
   ctx.fillRect(x - 58, y - 34, 116, 62);
   for (let i = 0; i < 4; i++) {
-    ctx.fillStyle = i % 2 ? '#654628' : '#513722';
+    ctx.fillStyle = i % 2 ? '#8f6a42' : '#755430';
     ctx.fillRect(x - 58, y - 34 + i * 15, 116, 13);
   }
-  ctx.fillStyle = '#3a2716';
+  ctx.fillStyle = '#54381f';
   ctx.beginPath();
   ctx.moveTo(x - 68, y - 34); ctx.lineTo(x, y - 66); ctx.lineTo(x + 68, y - 34); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffb347';
@@ -231,17 +248,24 @@ function drawSmokehouse(ctx, x, y, t) {
 
 function drawBear(ctx, b, x, y, t) {
   const hunt = b.mode === 'hunt';
-  ctx.fillStyle = 'rgba(5,5,2,0.5)';
+  ctx.fillStyle = 'rgba(5,5,2,0.35)';
   ctx.beginPath(); ctx.ellipse(x + 16, y + 16, 40, 9, 0, 0, 6.29); ctx.fill();
-  ctx.fillStyle = hunt ? '#17110c' : '#201812';
+  // Light brown-grey fur: high contrast against the green forest floor.
+  ctx.fillStyle = hunt ? '#7d5f3d' : '#8a6b45';
   ctx.beginPath(); ctx.ellipse(x, y, 34, 22, 0, 0, 6.29); ctx.fill();       // body
+  ctx.strokeStyle = '#f5e7c8'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x, y, 34, 22, 0, 0, 6.29); ctx.stroke();     // pale outline
+  ctx.fillStyle = '#96754e';
   ctx.beginPath(); ctx.ellipse(x + 30 * b.dir, y - 8, 15, 12, 0, 0, 6.29); ctx.fill(); // head
   ctx.beginPath(); ctx.arc(x + 22 * b.dir, y - 20, 5, 0, 6.29); ctx.fill();  // ears
   ctx.beginPath(); ctx.arc(x + 38 * b.dir, y - 19, 5, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#0a0705';
+  ctx.fillStyle = '#2e2013';
   ctx.beginPath(); ctx.ellipse(x + 44 * b.dir, y - 4, 6, 4.5, 0, 0, 6.29); ctx.fill(); // snout
-  ctx.fillStyle = hunt ? '#ff3b26' : '#ffb347';
-  ctx.beginPath(); ctx.arc(x + 33 * b.dir, y - 11, 2.6, 0, 6.29); ctx.fill(); // eye
+  // Glowing red eyes, always.
+  ctx.fillStyle = 'rgba(255,40,20,0.35)';
+  ctx.beginPath(); ctx.arc(x + 33 * b.dir, y - 11, 6, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#ff2a18';
+  ctx.beginPath(); ctx.arc(x + 33 * b.dir, y - 11, 3, 0, 6.29); ctx.fill(); // eye
   if (hunt) {
     ctx.strokeStyle = '#e8e2d4'; ctx.lineWidth = 2;
     for (let i = 0; i < 3; i++) {
@@ -249,13 +273,35 @@ function drawBear(ctx, b, x, y, t) {
     }
   }
   const bob = Math.sin(t * (hunt ? 9 : 3) + x) * 2;
-  ctx.fillStyle = '#120d09';
+  ctx.fillStyle = '#5d4630';
   ctx.fillRect(x - 24, y + 14 + bob, 9, 12);
   ctx.fillRect(x + 16, y + 14 - bob, 9, 12);
+  // Name label + HP bar above every visible bear.
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(10,8,4,0.78)';
+  ctx.fillRect(x - 46, y - 62, 92, 16);
+  ctx.fillStyle = '#ffd9c2';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.fillText('BLACK BEAR', x, y - 50);
+  ctx.fillStyle = 'rgba(10,8,4,0.78)';
+  ctx.fillRect(x - 28, y - 44, 56, 7);
+  ctx.fillStyle = '#e2483a';
+  ctx.fillRect(x - 27, y - 43, 54 * Math.max(0, Math.min(1, (b.hp ?? 6) / 6)), 5);
 }
 
 function drawPlayer(ctx, state, x, y, t) {
   const p = state.player;
+  // "YOU" label above the (enlarged) character.
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(10,8,4,0.8)';
+  ctx.fillRect(x - 22, y - 96, 44, 17);
+  ctx.fillStyle = '#ffe9a8';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText('YOU', x, y - 83);
+  ctx.beginPath(); ctx.moveTo(x - 6, y - 79); ctx.lineTo(x + 6, y - 79); ctx.lineTo(x, y - 72); ctx.closePath();
+  ctx.fillStyle = '#ffe9a8'; ctx.fill();
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(1.5, 1.5); ctx.translate(-x, -y);
   const bob = p.moving ? Math.sin(t * 10) * 2 : 0;
   ctx.fillStyle = 'rgba(5,8,3,0.45)';
   ctx.beginPath(); ctx.ellipse(x + 8, y + 16, 20, 6, 0, 0, 6.29); ctx.fill();
@@ -263,8 +309,11 @@ function drawPlayer(ctx, state, x, y, t) {
   ctx.fillStyle = '#2e2a33';
   ctx.fillRect(x - 9, y + 6 + bob, 7, 12);
   ctx.fillRect(x + 3, y + 6 - bob, 7, 12);
-  ctx.fillStyle = '#c8641e';
+  ctx.fillStyle = '#e8762a';
   ctx.beginPath(); ctx.ellipse(x, y - 2, 14, 16, 0, 0, 6.29); ctx.fill();
+  // Bright outline so the hero pops from the forest at any size.
+  ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.ellipse(x, y - 2, 14, 16, 0, 0, 6.29); ctx.stroke();
   ctx.fillStyle = '#a34e14';
   ctx.fillRect(x - 14, y - 6, 28, 5);
   // Head + hood.
@@ -292,6 +341,7 @@ function drawPlayer(ctx, state, x, y, t) {
     ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(x, y - 44, 10, -1.57, -1.57 + 6.29 * Math.min(1, state.gatherT / 1.1)); ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawMotes(ctx, state, world, cam, W, H, dark, t) {
@@ -318,7 +368,7 @@ function drawNight(ctx, state, cam, W, H, dark, t) {
   if (lightCanvas.width !== W) { lightCanvas.width = W; lightCanvas.height = H; }
   const lc = lightCanvas.getContext('2d');
   lc.clearRect(0, 0, W, H);
-  lc.fillStyle = `rgba(6,8,24,${dark})`;
+  lc.fillStyle = `rgba(16,26,64,${dark})`;
   lc.fillRect(0, 0, W, H);
   lc.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r, strength) => {
@@ -329,15 +379,19 @@ function drawNight(ctx, state, cam, W, H, dark, t) {
     lc.beginPath(); lc.arc(x, y, r, 0, 6.29); lc.fill();
   };
   const p = state.player;
-  hole(p.x - cam.x, p.y - cam.y, p.hasTorch ? 190 : 95, 0.95);
+  // Moonlight: the lowered darkness cap (0.55) itself is the blue wash —
+  // silhouettes stay readable all night without a full-screen gradient.
+  hole(p.x - cam.x, p.y - cam.y, p.hasTorch ? 320 : 150, 0.97);
   for (const s of state.structures) {
-    if (s.kind === 'campfire') hole(s.x - cam.x, s.y - cam.y, 215 + Math.sin(t * 9 + s.x) * 12, 0.97);
-    if (s.kind === 'cabin') hole(s.x - cam.x, s.y - cam.y, 165, 0.9);
-    if (s.kind === 'smokehouse') hole(s.x - cam.x, s.y - cam.y, 80, 0.6);
+    if (s.kind === 'campfire') hole(s.x - cam.x, s.y - cam.y, 330 + Math.sin(t * 9 + s.x) * 14, 0.98);
+    if (s.kind === 'cabin') hole(s.x - cam.x, s.y - cam.y, 250, 0.92);
+    if (s.kind === 'smokehouse') hole(s.x - cam.x, s.y - cam.y, 120, 0.65);
   }
   lc.globalCompositeOperation = 'source-over';
   ctx.drawImage(lightCanvas, 0, 0);
-  // Warm tint inside fire light.
+  // Blue moonlight tint + warm tint inside fire light.
+  ctx.fillStyle = 'rgba(110,150,255,0.10)';
+  ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(255,140,40,0.05)';
   ctx.fillRect(0, 0, W, H);
 }
